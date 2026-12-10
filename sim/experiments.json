@@ -1,7 +1,7 @@
 {
   "exp1_baseline": {
     "title": "Baseline Comparison of Existing Queue Management Algorithms",
-    "description": "Reproduce Web short-flow tail latency (P99 FCT & RTO) across 6 built-in AQM algorithms on a 10 Mbps dumbbell bottleneck.",
+    "description": "Reproduce Web short-flow tail latency (P99 FCT & RTO) across the built-in queue management algorithms.",
     "plot_kind": "comparison",
     "common_args": {
       "bandwidth": "20Mbps",
@@ -156,8 +156,9 @@
   },
   "exp3_ablation_k": {
     "title": "Sensitivity to Short-Flow Threshold K (Packets)",
-    "description": "Sweep K in {15, 30, 45, 70, 100} packets to evaluate FCT vs. queue delay trade-off.",
+    "description": "Sweep the short-flow packet threshold to evaluate FCT vs. queue delay trade-off.",
     "plot_kind": "sweep",
+    "sweep_parameter": "kThreshold",
     "sweep_xlabel": "Short-Flow Packet Threshold K (packets)",
     "common_args": {
       "bandwidth": "20Mbps",
@@ -250,7 +251,7 @@
   },
   "exp6_stress_flood": {
     "title": "Stress Test: Short-Flow Flooding Robustness",
-    "description": "Heavy short-flow flooding (25 flows/s) to validate anti-abuse quota r_max.",
+    "description": "Heavy short-flow flooding to validate anti-abuse quota r_max.",
     "plot_kind": "comparison",
     "common_args": {
       "bandwidth": "20Mbps",

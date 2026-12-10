@@ -49,10 +49,11 @@ def main() -> int:
         default=None,
         help="Override output directory (default: figures/<exp>)",
     )
+    parser.add_argument("--data-dir", type=Path, help="Root containing experiment data")
     args = parser.parse_args()
 
     vfilter = [x.strip() for x in args.variants.split(",") if x.strip()] or None
-    dataset = load_experiment(args.exp, variant_filter=vfilter)
+    dataset = load_experiment(args.exp, data_root=args.data_dir, variant_filter=vfilter)
     table = build_summary_table(dataset)
 
     out_dir = args.out_dir or (REPO_ROOT / "figures" / args.exp)
@@ -81,7 +82,7 @@ def main() -> int:
     print(f"Generated {len(generated)} figure files + summary tables in: {out_dir}")
     for p in generated:
         if p.suffix == ".png":
-            print(f"  - {p.relative_to(REPO_ROOT)}")
+            print(f"  - {p}")
     return 0
 
 
