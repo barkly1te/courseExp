@@ -1,0 +1,276 @@
+{
+  "exp1_baseline": {
+    "title": "Baseline Comparison of Existing Queue Management Algorithms",
+    "description": "Reproduce Web short-flow tail latency (P99 FCT & RTO) across 6 built-in AQM algorithms on a 10 Mbps dumbbell bottleneck.",
+    "plot_kind": "comparison",
+    "common_args": {
+      "bandwidth": "20Mbps",
+      "bottleneckDelay": "10ms",
+      "accessDelay": "5ms",
+      "queueSizePkts": 300,
+      "pieTargetDelay": "15ms",
+      "numElephants": 6,
+      "shortFlowInterval": 0.08,
+      "shortFlowMode": "web",
+      "simDuration": 35.0,
+      "warmup": 5.0,
+      "drainTail": 3.0,
+      "queueSampleMs": 20
+    },
+    "variants": [
+      {
+        "id": "DropTail",
+        "label": "DropTail",
+        "color": "#7f7f7f",
+        "linestyle": "--",
+        "marker": "s",
+        "args": {"queueDisc": "DropTail"}
+      },
+      {
+        "id": "RED",
+        "label": "RED",
+        "color": "#8c564b",
+        "linestyle": "-.",
+        "marker": "^",
+        "args": {"queueDisc": "RED"}
+      },
+      {
+        "id": "CoDel",
+        "label": "CoDel",
+        "color": "#ff7f0e",
+        "linestyle": "-.",
+        "marker": "v",
+        "args": {"queueDisc": "CoDel"}
+      },
+      {
+        "id": "PIE",
+        "label": "PIE",
+        "color": "#d62728",
+        "linestyle": "-",
+        "marker": "o",
+        "args": {"queueDisc": "PIE"}
+      },
+      {
+        "id": "FQ-PIE",
+        "label": "FQ-PIE",
+        "color": "#1f77b4",
+        "linestyle": ":",
+        "marker": "D",
+        "args": {"queueDisc": "FQ-PIE"}
+      },
+      {
+        "id": "FQ-CoDel",
+        "label": "FQ-CoDel",
+        "color": "#2ca02c",
+        "linestyle": ":",
+        "marker": "P",
+        "args": {"queueDisc": "FQ-CoDel"}
+      }
+    ]
+  },
+  "exp2_main": {
+    "title": "Main Evaluation: SFA-PIE vs. Single-Queue and Multi-Queue AQM",
+    "description": "Full 7-way comparison adding SFA-PIE (single FIFO + Count-Min Sketch) alongside 6 baselines.",
+    "plot_kind": "comparison",
+    "common_args": {
+      "bandwidth": "20Mbps",
+      "bottleneckDelay": "10ms",
+      "accessDelay": "5ms",
+      "queueSizePkts": 300,
+      "pieTargetDelay": "15ms",
+      "numElephants": 6,
+      "shortFlowInterval": 0.08,
+      "shortFlowMode": "web",
+      "simDuration": 35.0,
+      "warmup": 5.0,
+      "drainTail": 3.0,
+      "queueSampleMs": 20
+    },
+    "variants": [
+      {
+        "id": "DropTail",
+        "label": "DropTail",
+        "color": "#7f7f7f",
+        "linestyle": "--",
+        "marker": "s",
+        "args": {"queueDisc": "DropTail"}
+      },
+      {
+        "id": "RED",
+        "label": "RED",
+        "color": "#8c564b",
+        "linestyle": "-.",
+        "marker": "^",
+        "args": {"queueDisc": "RED"}
+      },
+      {
+        "id": "CoDel",
+        "label": "CoDel",
+        "color": "#ff7f0e",
+        "linestyle": "-.",
+        "marker": "v",
+        "args": {"queueDisc": "CoDel"}
+      },
+      {
+        "id": "PIE",
+        "label": "PIE",
+        "color": "#d62728",
+        "linestyle": "-",
+        "marker": "o",
+        "args": {"queueDisc": "PIE"}
+      },
+      {
+        "id": "SFA-PIE",
+        "label": "SFA-PIE (Ours)",
+        "color": "#9467bd",
+        "linestyle": "-",
+        "marker": "*",
+        "highlight": true,
+        "args": {
+          "queueDisc": "SFA-PIE",
+          "kThreshold": 45,
+          "sketchDepth": 3,
+          "sketchWidth": 1024,
+          "agingMs": 1500,
+          "compMode": "adaptive",
+          "maxShortRatio": 0.5
+        }
+      },
+      {
+        "id": "FQ-PIE",
+        "label": "FQ-PIE",
+        "color": "#1f77b4",
+        "linestyle": ":",
+        "marker": "D",
+        "args": {"queueDisc": "FQ-PIE"}
+      },
+      {
+        "id": "FQ-CoDel",
+        "label": "FQ-CoDel",
+        "color": "#2ca02c",
+        "linestyle": ":",
+        "marker": "P",
+        "args": {"queueDisc": "FQ-CoDel"}
+      }
+    ]
+  },
+  "exp3_ablation_k": {
+    "title": "Sensitivity to Short-Flow Threshold K (Packets)",
+    "description": "Sweep K in {15, 30, 45, 70, 100} packets to evaluate FCT vs. queue delay trade-off.",
+    "plot_kind": "sweep",
+    "sweep_xlabel": "Short-Flow Packet Threshold K (packets)",
+    "common_args": {
+      "bandwidth": "20Mbps",
+      "bottleneckDelay": "10ms",
+      "accessDelay": "5ms",
+      "queueSizePkts": 300,
+      "pieTargetDelay": "15ms",
+      "numElephants": 6,
+      "shortFlowInterval": 0.08,
+      "shortFlowMode": "web",
+      "simDuration": 35.0,
+      "warmup": 5.0,
+      "drainTail": 3.0,
+      "queueSampleMs": 20,
+      "queueDisc": "SFA-PIE",
+      "sketchDepth": 3,
+      "sketchWidth": 1024,
+      "agingMs": 1500,
+      "compMode": "adaptive",
+      "maxShortRatio": 0.5
+    },
+    "variants": [
+      {"id": "K15", "label": "K=15", "sweep_value": 15, "color": "#4e79a7", "args": {"kThreshold": 15}},
+      {"id": "K30", "label": "K=30", "sweep_value": 30, "color": "#f28e2b", "args": {"kThreshold": 30}},
+      {"id": "K45", "label": "K=45", "sweep_value": 45, "color": "#9467bd", "args": {"kThreshold": 45}},
+      {"id": "K70", "label": "K=70", "sweep_value": 70, "color": "#59a14f", "args": {"kThreshold": 70}},
+      {"id": "K100", "label": "K=100", "sweep_value": 100, "color": "#e15759", "args": {"kThreshold": 100}}
+    ]
+  },
+  "exp4_ablation_sketch": {
+    "title": "Ablation: Flow Table Structure & Memory Footprint",
+    "description": "Compare single hash array (d=1) vs. Count-Min Sketch (d=3) across table widths.",
+    "plot_kind": "comparison",
+    "common_args": {
+      "bandwidth": "20Mbps",
+      "bottleneckDelay": "10ms",
+      "accessDelay": "5ms",
+      "queueSizePkts": 300,
+      "pieTargetDelay": "15ms",
+      "numElephants": 6,
+      "shortFlowInterval": 0.08,
+      "shortFlowMode": "web",
+      "simDuration": 35.0,
+      "warmup": 5.0,
+      "drainTail": 3.0,
+      "queueSampleMs": 20,
+      "queueDisc": "SFA-PIE",
+      "kThreshold": 45,
+      "agingMs": 1500,
+      "compMode": "adaptive",
+      "maxShortRatio": 0.5
+    },
+    "variants": [
+      {"id": "d1_W64", "label": "Array d=1, W=64 (128B)", "color": "#e15759", "linestyle": "--", "args": {"sketchDepth": 1, "sketchWidth": 64}},
+      {"id": "d1_W256", "label": "Array d=1, W=256 (512B)", "color": "#f28e2b", "linestyle": "-.", "args": {"sketchDepth": 1, "sketchWidth": 256}},
+      {"id": "d1_W1024", "label": "Array d=1, W=1024 (2KB)", "color": "#4e79a7", "linestyle": "-.", "args": {"sketchDepth": 1, "sketchWidth": 1024}},
+      {"id": "d3_W1024", "label": "CMS d=3, W=1024 (6KB)", "color": "#9467bd", "linestyle": "-", "highlight": true, "args": {"sketchDepth": 3, "sketchWidth": 1024}}
+    ]
+  },
+  "exp5_ablation_comp": {
+    "title": "Ablation: Elephant-Flow Drop Compensation Modes",
+    "description": "Compare no compensation, static alpha, and adaptive 1/(1-r_s) compensation.",
+    "plot_kind": "comparison",
+    "common_args": {
+      "bandwidth": "20Mbps",
+      "bottleneckDelay": "10ms",
+      "accessDelay": "5ms",
+      "queueSizePkts": 300,
+      "pieTargetDelay": "15ms",
+      "numElephants": 6,
+      "shortFlowInterval": 0.08,
+      "shortFlowMode": "web",
+      "simDuration": 35.0,
+      "warmup": 5.0,
+      "drainTail": 3.0,
+      "queueSampleMs": 20,
+      "queueDisc": "SFA-PIE",
+      "kThreshold": 45,
+      "sketchDepth": 3,
+      "sketchWidth": 1024,
+      "agingMs": 1500,
+      "maxShortRatio": 0.5
+    },
+    "variants": [
+      {"id": "PIE_ref", "label": "PIE (Baseline)", "color": "#d62728", "linestyle": "--", "args": {"queueDisc": "PIE"}},
+      {"id": "comp_none", "label": "No Compensation", "color": "#4e79a7", "linestyle": "-.", "args": {"compMode": "none"}},
+      {"id": "comp_static", "label": "Static (alpha=1.15)", "color": "#f28e2b", "linestyle": "-.", "args": {"compMode": "static", "staticAlpha": 1.15}},
+      {"id": "comp_adaptive", "label": "Adaptive 1/(1-r_s)", "color": "#9467bd", "linestyle": "-", "highlight": true, "args": {"compMode": "adaptive"}}
+    ]
+  },
+  "exp6_stress_flood": {
+    "title": "Stress Test: Short-Flow Flooding Robustness",
+    "description": "Heavy short-flow flooding (25 flows/s) to validate anti-abuse quota r_max.",
+    "plot_kind": "comparison",
+    "common_args": {
+      "bandwidth": "20Mbps",
+      "bottleneckDelay": "10ms",
+      "accessDelay": "5ms",
+      "queueSizePkts": 300,
+      "pieTargetDelay": "15ms",
+      "numElephants": 6,
+      "shortFlowInterval": 0.04,
+      "shortFlowMode": "flood",
+      "simDuration": 35.0,
+      "warmup": 5.0,
+      "drainTail": 3.0,
+      "queueSampleMs": 20
+    },
+    "variants": [
+      {"id": "PIE", "label": "PIE", "color": "#d62728", "linestyle": "--", "args": {"queueDisc": "PIE"}},
+      {"id": "SFA_no_cap", "label": "SFA-PIE (No Quota)", "color": "#f28e2b", "linestyle": "-.", "args": {"queueDisc": "SFA-PIE", "kThreshold": 45, "maxShortRatio": 1.0}},
+      {"id": "SFA_capped", "label": "SFA-PIE (Quota r_max=0.5)", "color": "#9467bd", "linestyle": "-", "highlight": true, "args": {"queueDisc": "SFA-PIE", "kThreshold": 45, "maxShortRatio": 0.5}},
+      {"id": "FQ-PIE", "label": "FQ-PIE", "color": "#1f77b4", "linestyle": ":", "args": {"queueDisc": "FQ-PIE"}}
+    ]
+  }
+}
