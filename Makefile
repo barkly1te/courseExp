@@ -9,16 +9,20 @@ FIG_DIR ?= figures/$(EXP)
 RUN_FLAGS ?=
 EVIDENCE_FLAGS ?=
 
-.PHONY: check check-ns3 evidence reproduce
+.PHONY: check sync-ns3 check-ns3 evidence reproduce
 
 check:
 	$(PYTHON) sim/experiment_config.py
 	$(PYTHON) -m unittest discover -s checks
 
+sync-ns3:
+	$(PYTHON) sim/sync_ns3_mod.py --ns3-dir "$(NS3_DIR)"
+
 check-ns3:
 	@test -x "$(NS3_TEST_RUNNER)" || { printf '%s\n' 'ns-3 test runner missing. Build ns-3 with tests enabled or set NS3_TEST_RUNNER.' >&2; exit 1; }
 	"$(NS3_TEST_RUNNER)" --suite=pie-queue-disc
 	"$(NS3_TEST_RUNNER)" --suite=fq-pie-queue-disc
+	"$(NS3_TEST_RUNNER)" --suite=sfa-pie-queue-disc
 
 evidence:
 	$(PYTHON) checks/experiment_evidence.py --exp "$(EXP)" --data-dir "$(DATA_DIR)" $(EVIDENCE_FLAGS)

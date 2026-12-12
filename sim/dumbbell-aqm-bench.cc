@@ -1,7 +1,7 @@
 /*
  * Dumbbell AQM Benchmark for Short-Flow vs. Elephant-Flow Evaluation
  *
- * Supports: DropTail, RED, CoDel, PIE, FQ-PIE, FQ-CoDel (and SFA-PIE in Phase 2).
+ * Supports: DropTail, RED, CoDel, PIE, FQ-PIE, FQ-CoDel, SFA-PIE.
  * Outputs 4 standardized CSV files into --outDir:
  *   1. short_flows.csv
  *   2. elephant_flows.csv
@@ -66,6 +66,8 @@ struct QueueStatsCollector
     double warmupSec{5.0};
     double simDurationSec{35.0};
 
+    uint64_t trueShortClassified{0};
+    uint64_t shortAsElephant{0};
     uint64_t shortEnqueued{0};
     uint64_t shortDroppedBefore{0};
     uint64_t shortDroppedAfter{0};
@@ -92,6 +94,18 @@ struct QueueStatsCollector
     {
         double now = Simulator::Now().GetSeconds();
         return now >= warmupSec && now <= simDurationSec;
+    }
+
+    void OnClassified(Ptr<const QueueDiscItem> item, bool isShort, uint16_t /*estCount*/)
+    {
+        if (InWindow() && IsShortFlowPacket(item))
+        {
+            ++trueShortClassified;
+            if (!isShort)
+            {
+                ++shortAsElephant;
+            }
+        }
     }
 
     void OnEnqueue(Ptr<const QueueDiscItem> item)
@@ -618,8 +632,8 @@ main(int argc, char* argv[])
     uint32_t rngRun = 1;
     std::string outDir = "out";
 
-    // Reserved SFA-PIE parameters (activated in Phase 2)
-    uint32_t kThreshold = 40;
+    // SFA-PIE parameters
+    uint32_t kThreshold = 45;
     uint32_t sketchDepth = 3;
     uint32_t sketchWidth = 1024;
     uint32_t agingMs = 1500;
@@ -655,15 +669,6 @@ main(int argc, char* argv[])
     cmd.AddValue("staticAlpha", "SFA-PIE static compensation alpha", staticAlpha);
     cmd.AddValue("maxShortRatio", "SFA-PIE max short-flow exemption ratio", maxShortRatio);
     cmd.Parse(argc, argv);
-
-    // Silence unused-variable warnings until Phase 2 hooks SFA-PIE
-    (void)kThreshold;
-    (void)sketchDepth;
-    (void)sketchWidth;
-    (void)agingMs;
-    (void)compMode;
-    (void)staticAlpha;
-    (void)maxShortRatio;
 
     RngSeedManager::SetSeed(12345);
     RngSeedManager::SetRun(rngRun);
@@ -785,6 +790,32 @@ main(int argc, char* argv[])
                                        "UseEcn",
                                        BooleanValue(false));
     }
+    else if (queueDisc == "SFA-PIE")
+    {
+        tchBottleneck.SetRootQueueDisc("ns3::SfaPieQueueDisc",
+                                       "MaxSize",
+                                       QueueSizeValue(QueueSize(maxSizePktsStr)),
+                                       "MeanPktSize",
+                                       UintegerValue(1500),
+                                       "QueueDelayReference",
+                                       TimeValue(Time(pieTargetDelay)),
+                                       "UseEcn",
+                                       BooleanValue(false),
+                                       "KThreshold",
+                                       UintegerValue(kThreshold),
+                                       "SketchDepth",
+                                       UintegerValue(sketchDepth),
+                                       "SketchWidth",
+                                       UintegerValue(sketchWidth),
+                                       "AgingInterval",
+                                       TimeValue(MilliSeconds(agingMs)),
+                                       "CompensationMode",
+                                       StringValue(compMode),
+                                       "StaticAlpha",
+                                       DoubleValue(staticAlpha),
+                                       "MaxShortRatio",
+                                       DoubleValue(maxShortRatio));
+    }
     else if (queueDisc == "FQ-PIE")
     {
         tchBottleneck.SetRootQueueDisc("ns3::FqPieQueueDisc",
@@ -854,6 +885,13 @@ main(int argc, char* argv[])
     queueStats.warmupSec = warmup;
     queueStats.simDurationSec = simDuration;
 
+    if (queueDisc == "SFA-PIE")
+    {
+        bool connected = bottleneckQdisc->TraceConnectWithoutContext(
+            "PacketClassified",
+            MakeCallback(&QueueStatsCollector::OnClassified, &queueStats));
+        NS_ABORT_MSG_IF(!connected, "SFA-PIE PacketClassified trace unavailable");
+    }
     bottleneckQdisc->TraceConnectWithoutContext(
         "Enqueue",
         MakeCallback(&QueueStatsCollector::OnEnqueue, &queueStats));
@@ -1094,7 +1132,13 @@ main(int argc, char* argv[])
               << "ms P99=" << fctP99 << "ms | "
               << "ShortDrop=" << std::setprecision(2) << shortDropPct << "% "
               << "ShortRTO=" << shortRtoTotal << " | "
-              << "Jain=" << std::setprecision(3) << jainFairness << std::endl;
+              << "Jain=" << std::setprecision(3) << jainFairness;
+    if (queueDisc == "SFA-PIE")
+    {
+        std::cout << " | ShortAsElephant=" << queueStats.shortAsElephant << "/"
+                  << queueStats.trueShortClassified;
+    }
+    std::cout << std::endl;
 
     Simulator::Destroy();
     return 0;

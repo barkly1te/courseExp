@@ -22,12 +22,15 @@ from pathlib import Path
 
 if __package__:
     from . import experiment_config
+    from .sync_ns3_mod import sync_ns3_mod
 else:
     import experiment_config
+    from sync_ns3_mod import sync_ns3_mod
 
 
 def sync_and_build(ns3_dir: Path) -> Path:
     """Copy benchmark script into ns-3/scratch and compile once."""
+    sync_ns3_mod(ns3_dir)
     scratch_dst = ns3_dir / "scratch" / "dumbbell-aqm-bench.cc"
     shutil.copy2(experiment_config.BENCH_SRC, scratch_dst)
     print(f"[build] Synced {experiment_config.BENCH_SRC.name} -> {scratch_dst}")
