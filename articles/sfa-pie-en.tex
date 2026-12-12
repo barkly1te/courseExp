@@ -1,0 +1,617 @@
+% !TeX program = xelatex
+% Run xelatex sfa-pie-en, bibtex8 -8 -B sfa-pie-en, then xelatex sfa-pie-en twice.
+% ICLR 2027 layout with the shared GB/T 7714-2025 bibliography.
+\documentclass[letterpaper]{article}
+\usepackage{iclr2027_conference}
+\usepackage[sort]{gbt7714}
+\gbtsetup{bibpunct=bylanguage}
+\citestyle{super}
+\usepackage{lmodern,fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Times New Roman}
+\setmonofont{Times New Roman}
+\setmathrm{Times New Roman}
+\renewcommand{\sc}{\normalfont\bfseries}
+\raggedbottom
+\emergencystretch=2em
+\usepackage{amsmath,amssymb,graphicx,booktabs,array}
+\usepackage[table]{xcolor}
+\usepackage{float,caption,enumitem,listings,tikz,url}
+\usetikzlibrary{arrows.meta,calc,shapes.geometric}
+\usepackage[unicode,bookmarksnumbered,bookmarksopen,bookmarksopenlevel=1,hidelinks]{hyperref}
+
+\hypersetup{
+  pdftitle={SFA-PIE: Lightweight Single-Queue Active Queue Management for Short-Flow Tail Latency Optimization},
+  pdfsubject={Active Queue Management, Short-Flow Tail Latency, PIE, Count-Min Sketch},
+  pdfkeywords={Active Queue Management, Short-Flow Tail Latency, PIE, Count-Min Sketch, TCP RTO, Network Simulation},
+  pdfdisplaydoctitle=true}
+
+\definecolor{ink}{gray}{0.12}
+\definecolor{muted}{gray}{0.32}
+\definecolor{accent}{gray}{0.08}
+\definecolor{linegray}{gray}{0.6}
+\definecolor{wash}{gray}{0.94}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+\setlist{leftmargin=1.6em,labelsep=.5em,topsep=2pt,itemsep=3pt,parsep=0pt}
+\setlength{\intextsep}{10pt plus 1pt minus 1pt}
+\newcommand{\plotwidth}{\linewidth}
+\newcommand{\plotfig}[2]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=\plotwidth]{figures/fig\ifnum#1<10 0\fi#1.pdf}
+    \caption{#2}\label{fig:#1}
+  \end{figure}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}m{#1}}
+\newcommand{\thcell}[1]{\textbf{\shortstack[c]{#1}}}
+\newcommand{\tabstyle}[2]{%
+  \linespread{1}\fontsize{#1}{#2}\selectfont
+  \setlength{\tabcolsep}{2.5pt}\renewcommand{\arraystretch}{1.28}}
+\lstset{basicstyle=\rmfamily\fontsize{9.8}{13.5}\selectfont,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,
+  aboveskip=4pt,belowskip=4pt,morekeywords={if,else,for,to,return,while,On,mod,and,Input},
+  literate={<-}{{$\gets$}}2 {<=}{{$\leq$}}2 {>=}{{$\geq$}}2 {>>}{{$\gg$}}2,
+  keywordstyle=\bfseries,morecomment=[l]{//},commentstyle=\normalfont}
+
+\title{\raggedright\fontsize{15.5}{18.5}\selectfont
+  SFA-PIE: Lightweight Single-Queue Active Queue\\
+  Management for Short-Flow Tail Latency Optimization}
+\author{\hspace*{-\tabcolsep}Course Research Project}
+\iclrfinalcopy
+
+\linespread{1.12}
+\begin{document}
+\maketitle
+\lhead{\small SFA-PIE: Lightweight Single-Queue Active Queue Management}
+
+\pdfbookmark[1]{Abstract}{abstract}
+\begin{abstract}
+\setlength{\parskip}{5pt}
+When long-lived bulk transfers (elephant flows) coexist with latency-sensitive Web transfers (short flows) over a shared bottleneck link, traditional DropTail buffers suffer from severe bufferbloat, whereas conventional single-queue Active Queue Management (AQM) schemes (such as RED, CoDel, and PIE) inadvertently penalize short flows via flow-agnostic random early drops. Because short flows contain only tens of packets, a single dropped packet frequently triggers costly TCP Retransmission Timeouts (RTOs), inflating the 99th-percentile Flow Completion Time (P99 FCT) into the sub-second to multi-second regime. Multi-queue flow-isolation schedulers such as FQ-CoDel and FQ-PIE eliminate this tail latency inflation, but at the cost of maintaining large numbers of per-flow queues and deficit round-robin scheduling state.
+
+To bridge this gap, we propose SFA-PIE (Short-Flow-Aware PIE), a lightweight single-queue AQM algorithm. Retaining a single First-In-First-Out (FIFO) queue and PIE's Proportional-Integral (PI) delay controller, SFA-PIE augments the enqueue path with three bounded-overhead components: (1) a fixed 6~KB Count-Min Sketch (CMS) with saturating 16-bit unsigned counters and periodic right-shift halving aging piggybacked on PIE's control timer to estimate cumulative packet counts per 5-tuple; (2) random early drop exemption for short flows within packet threshold $K$, paired with configurable elephant-flow drop-probability compensation (none, static, and adaptive $1/(1 - r_s)$); and (3) a smooth quota-degradation rule bounded by a maximum short-flow exemption share $r_{\max}$ that preserves aggregate drop-rate conservation under heavy short-flow arrivals.
+
+Extensive 5-seed evaluations (150 simulation runs across 6 experiment groups) in NS-3 show that on a 20~Mbps bottleneck with mixed TCP CUBIC traffic, SFA-PIE reduces short-flow packet loss from 1.27\% to 0.04\%, cuts short-flow RTOs from 15.8 to 2.0 per run, and lowers short-flow P99 FCT by 70.2\% (from 1154.2~ms to 343.8~ms) relative to standard PIE---matching multi-queue FQ-PIE (361.7~ms) and FQ-CoDel (410.1~ms)---while sustaining 99.3\% link utilization and a 19.0~ms mean queuing delay. Per-flow analysis confirms zero RTOs across all short flows covered within $K = 45$ packets. Under doubled short-flow arrival stress, enabling the quota $r_{\max} = 0.5$ reduces elephant-flow RTOs by 91.4\% (from 34.8 to 3.0 per run) and restores Jain's fairness index from 0.962 to 0.995 at a minimal +5.9~ms cost to short-flow P99 FCT. We also candidly characterize the median (P50) floor inherent to single-FIFO queuing and the trade-offs of explicit drop compensation under light short-flow loads.
+
+\par\smallskip\noindent\small \textbf{Keywords}: Active Queue Management; Short-Flow Tail Latency; PIE; Count-Min Sketch; TCP RTO; Network Simulation
+\end{abstract}
+
+\clearpage
+\linespread{1.00}\selectfont
+\section{Introduction}
+
+In enterprise edge gateways, campus access routers, and data-center border switches, throughput-oriented long-lived transfers (such as bulk file downloads, video streams, and backup synchronization, hereafter \emph{elephant flows}) routinely share bottleneck links with latency-sensitive transient transfers (such as Web object fetches, RPC calls, and API responses, hereafter \emph{short flows}). Multiplexing these two traffic classes in a single router buffer exposes a classic dilemma in queue management.
+
+On the one hand, under traditional \textbf{DropTail} queuing, greedy elephant flows continuously expand their congestion windows until the buffer remains persistently full, creating severe \textbf{bufferbloat} that forces even un-dropped short flows to suffer over a hundred milliseconds of queuing delay. On the other hand, while single-queue Active Queue Management (AQM) schemes---represented by \textbf{RED}\citep{r1}, \textbf{CoDel}\citep{r2}, and \textbf{PIE}\citep{r3}---successfully regulate average queuing delay around a low target (e.g., 15~ms) via proactive early dropping, their drop decisions are completely \textbf{flow-agnostic}. An elephant flow maintains hundreds or thousands of packets in flight, so losing one or two packets is readily repaired by duplicate acknowledgments (DupAcks) and Selective Acknowledgments (SACK) via fast recovery. By contrast, a typical Web short flow comprises only ten to fifty packets. Losing a SYN packet, a trailing packet in the flight, or a packet when the congestion window is small frequently prevents the sender from receiving three DupAcks, leaving no recourse other than waiting for at least one minimum Retransmission Timeout (200~ms in our setup) or exponentially backed-off \textbf{TCP RTOs}, which severely inflates tail Flow Completion Time (P99 FCT).
+
+Figures~\ref{fig:1} and~\ref{fig:2} illustrate this empirical gap across a 5-seed baseline evaluation. Under DropTail, mean queuing delay reaches \textbf{146.9~ms} and short-flow P99 FCT climbs to \textbf{2095.1~ms}. Single-queue PIE lowers mean queuing delay to \textbf{18.3~ms} and cuts median completion time (P50 FCT) from 604.7~ms to \textbf{196.2~ms}, yet still drops \textbf{1.27\%} of short-flow packets and triggers \textbf{15.8 short-flow RTOs per run}, driving P99 FCT to \textbf{1154.2~ms} (nearly six times the median). By contrast, multi-queue flow-isolation schedulers FQ-PIE and FQ-CoDel hash flows into separate sub-queues served by deficit round-robin (DRR), enabling FQ-PIE to achieve \textbf{0.0} short-flow RTOs and a \textbf{361.7~ms} P99 FCT.
+
+\begingroup\setlength{\intextsep}{6pt}\def\plotwidth{.86\linewidth}
+\plotfig{1}{Short-flow FCT CDF across baseline AQM algorithms.}
+
+\plotfig{2}{Packet drop rates and short-flow RTO breakdown across baseline algorithms.}
+\endgroup
+
+\clearpage
+\linespread{1.12}\selectfont
+Although FQ-PIE and FQ-CoDel deliver strong short-flow protection, maintaining thousands of per-flow queues, flow hash tables, and DRR scheduling state imposes non-trivial implementation overhead in strictly single-FIFO hardware pipelines or resource-constrained buffers. This motivates our central research question: \emph{Can a single-FIFO AQM scheme, augmented solely with bounded-memory flow-length estimation and differential drop control, eliminate the RTO-induced short-flow tail latency of flow-agnostic AQM---matching the P99 FCT of multi-queue isolation---while preserving target queuing delay, near-full link utilization, and robustness against short-flow flooding?}
+
+Achieving this goal is not a matter of naively grafting packet counting onto an existing AQM; three coupled technical challenges must be resolved simultaneously:
+
+\begin{enumerate}
+  \item \textbf{Online flow-length tracking and reset-free aging in minimal fixed memory}: Routers cannot observe total flow sizes a priori, nor can they allocate unbounded per-flow state. Periodically zeroing the sketch to reclaim space would abruptly misclassify active elephant flows as ``new short flows'' and grant them repeated unwarranted exemptions, whereas omitting aging allows stale counters from completed short flows to accumulate and inflate hash collisions against newly arriving short flows.
+  \item \textbf{Coupling short-flow exemption with single-queue delay feedback}: Exempting short flows inside a single FIFO queue reduces aggregate dropping authority. Coordinating elephant-flow drop compensation with PIE's native Proportional-Integral (PI) delay controller---without destabilizing queuing delay or amplifying loop jitter under light short-flow shares---requires careful control-loop analysis.
+  \item \textbf{Abuse resistance and smooth degradation under short-flow flooding}: Under heavy short-flow concurrency or connection-splitting attacks (breaking bulk traffic into many short connections), unbounded exemption pushes the entire congestion burden onto elephant flows and risks starving them. Conversely, a naive binary on/off quota threshold can induce abrupt control oscillations near the boundary.
+\end{enumerate}
+
+To address these challenges without requiring end-host modifications (such as ECN or multi-priority queues), we design and evaluate \textbf{SFA-PIE (Short-Flow-Aware PIE)}. Our main contributions and innovations are:
+
+\begin{enumerate}
+  \item \textbf{Fixed-memory flow estimation with reset-free periodic halving}: Retaining a single FIFO queue and PIE's delay controller, SFA-PIE employs a fixed 6~KB ($d=3, W=1024$) Count-Min Sketch with 16-bit saturating counters to estimate cumulative 5-tuple packet counts, coupled with periodic right-shift halving ($c \leftarrow c \gg 1$) driven by PIE's control timer. This decays finished short flows smoothly while keeping active elephants safely above the classification threshold.
+  \item \textbf{Drop-rate-conserving smooth quota degradation and differential compensation}: After enforcing physical buffer capacity drops, SFA-PIE exempts short flows within packet threshold $K$ and exemption quota $r_{\max}$, while applying a continuous, total-drop-rate-conserving smooth degradation rule when the short-flow fraction exceeds $r_{\max}$ (gracefully collapsing to standard PIE as $r_s \to 1$). For elephant flows, it supports \emph{none}, \emph{static}, and \emph{adaptive} $1/(1 - r_s)$ compensation with zero-denominator protection and strict equivalence to PIE at $K = 0$.
+  \item \textbf{Mechanistic attribution and multi-dimensional ablation evaluation}: Across 150 simulation runs (5 random seeds across 6 experiment groups), we demonstrate a 70.2\% reduction in P99 FCT with \textbf{zero RTOs} for all short flows within $K=45$, and empirically uncover the U-shaped inflection of threshold $K$, the collision-elimination knee at 6~KB CMS memory, and the loop-gain trade-off between explicit compensation and PIE's closed-loop controller under light short-flow loads.
+\end{enumerate}
+
+\clearpage
+\section{Related Work}
+
+Prior efforts to balance router state overhead, queuing latency, bandwidth fairness, and short-flow completion time fall into four broad categories, summarized in Table~\ref{tab:1}.
+
+\subsection{Flow-Agnostic Single-Queue AQM}
+
+\textbf{RED}\citep{r1} pioneered proactive probabilistic dropping based on an exponentially weighted moving average of queue length to mitigate global TCP synchronization and tail-drop bufferbloat, though its static thresholds remain sensitive to link load. To eliminate queue-length tuning, \textbf{CoDel}\citep{r2} directly tracks packet sojourn time in the queue and triggers dropping on a square-root schedule whenever minimum sojourn delay stays above a target (e.g., 5~ms) over an interval. \textbf{PIE (RFC 8033)}\citep{r3} instead uses a periodic Proportional-Integral (PI) controller to update the baseline drop probability $p$ from queuing delay deviations relative to a target reference (default 15~ms) and delay trends, incorporating burst allowance and derandomization without requiring per-packet timestamping. Because RED, CoDel, and PIE treat all flows identically, short flows remain vulnerable to random early drops and ensuing RTOs.
+
+\subsection{Lightweight Flow-State Single-Queue Schemes}
+
+Several single-queue designs introduce compact state to differentiate flows without full per-flow queuing. \textbf{CHOKe}\citep{r4} randomly draws a queued packet upon arrival and drops both if their flow identifiers match, penalizing high-rate or unresponsive flows. \textbf{RED-PD}\citep{r5} tracks recently dropped high-bandwidth flows in a ``penalty box'' for preferential dropping. \textbf{SFB}\citep{r6} uses multi-level Bloom-filter-like hash bins to rate-limit non-responsive flows in compact memory, while \textbf{AFD}\citep{r7} combines lightweight arrival-rate estimation with differential dropping to approximate fair sharing. However, all of these schemes primarily target \textbf{throughput fairness and throttling aggressive or unresponsive elephant flows}, rather than protecting short TCP flows from early-stage RTO fragility. Inspired by sublinear stream summarization via \textbf{Count-Min Sketch}\citep{r13}, SFA-PIE adapts compact frequency tracking to \textbf{RFC 8033 PIE} and unifies \textbf{reset-free periodic halving aging, continuous drop-rate-conserving quota degradation, and elephant compensation} within a single FIFO queue, evaluating each component via controlled ablations under mixed TCP CUBIC + SACK traffic.
+
+\subsection{Information-Agnostic Scheduling and Dual-Queue Architectures}
+
+In data centers, \textbf{PIAS}\citep{r8} observes that switches lack prior knowledge of flow sizes and therefore emulates Shortest Job First (SJF) via a Multi-Level Feedback Queue (MLFQ) built atop commodity strict-priority queues, demoting flows as their transmitted bytes cross thresholds. PIAS reduces both median and tail FCT, but requires multiple hardware priority queues and careful threshold tuning. For wide-area low latency, the \textbf{L4S architecture (RFC 9330)}\citep{r9} and \textbf{DualPI2 (RFC 9332)}\citep{r10} isolate scalable L4S congestion controls (e.g., DCTCP or Prague) from classic TCP in coupled dual queues using Explicit Congestion Notification (ECN) marking. In contrast, SFA-PIE targets \textbf{legacy single-FIFO deployments with standard TCP and no end-host ECN/L4S cooperation}, operating purely via router-side drop selection.
+
+\clearpage
+\subsection{Multi-Queue Flow Isolation}
+
+\textbf{FQ-CoDel (RFC 8290)}\citep{r11} and \textbf{FQ-PIE}\citep{r12} combine stochastic flow hashing, DRR scheduling, per-flow CoDel/PIE instances, and sparse-flow prioritization so newly arriving short flows bypass heavy elephant queues altogether. While representing a practical upper bound on isolation, they require maintaining thousands of flow queues and scheduler lists. SFA-PIE does not aim to match the P50 queuing advantage of DRR scheduling; instead, it trades per-flow isolation complexity for a single FIFO plus 6~KB of memory to achieve comparable P99 tail latency.
+
+\begin{table}[H]
+\centering
+\caption{Design-space comparison of queue management and flow scheduling schemes.}\label{tab:1}
+\tabstyle{8.1}{11.4}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}L{55pt}L{37pt}L{53pt}L{52pt}L{48pt}L{58pt}L{58pt}@{}}
+\toprule
+\textbf{Scheme} & \textbf{Queues} & \textbf{State / Memory Overhead} & \textbf{Differentiation Signal} & \textbf{Flooding Resistance} & \textbf{Primary Short-Flow Benefit} & \textbf{Relation to SFA-PIE} \\
+\midrule
+\textbf{DropTail} & 1 (FIFO) & $O(1)$ & None & None & None (severe bufferbloat) & Legacy baseline \\
+\addlinespace[2pt]
+\textbf{RED / CoDel / PIE}\citep{r1,r2,r3} & 1 (FIFO) & $O(1)$ & None & None & Bounds delay, but hurts short flows & Direct single-queue baselines \\
+\addlinespace[2pt]
+\textbf{CHOKe /\newline RED-PD /\newline SFB / AFD}\citep{r4,r5,r6,r7} & 1 (FIFO) & Minimal (sampling / small table) & Queue share / rate / loss history & Targets heavy flows & Throughput fairness & Inspiration for lightweight flow tracking \\
+\addlinespace[2pt]
+\textbf{PIAS}\citep{r8} & Multi-priority queues & Host/switch thresholds + priority queues & Cumulative bytes & Relies on priority queues & Lowers both P50 and P99 & Data-center multi-priority scheduling \\
+\addlinespace[2pt]
+\textbf{DualPI2 / L4S}\citep{r9,r10} & 2 (coupled) & 2 queue states & ECN / L4S marking & Coupled classic controller & Ultra-low latency \& zero loss for L4S & Requires end-host ECN/L4S support \\
+\addlinespace[2pt]
+\textbf{FQ-CoDel / FQ-PIE}\citep{r11,r12} & $N$ (1024 default) & High ($N$ queues + DRR state) & 5-tuple hash isolation & Per-flow isolation & Lowers both P50 and P99 & Multi-queue upper-bound reference \\
+\addlinespace[2pt]
+\textbf{SFA-PIE (Ours)} & \textbf{1 (FIFO)} & \textbf{Fixed 6~KB ($3\times 1024$ CMS)} & \textbf{5-tuple cumulative packets $\le K$} & \textbf{Smooth quota $r_{\max}$ degradation} & \textbf{Eliminates drop RTOs in 1 FIFO; FQ-level P99} & \textbf{Proposed algorithm} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\clearpage
+\section{SFA-PIE Algorithm Design}
+
+SFA-PIE preserves the physical single-FIFO buffer and PIE's PI delay control loop while augmenting the enqueue path to identify early-stage short flows, shield them from random early drops within a bounded quota, and prevent elephant starvation or flooding abuse. Figure~\ref{fig:3} illustrates the complete packet-arrival decision pipeline.
+
+\vspace{4pt}
+\begin{figure}[H]
+\centering
+\begingroup
+\linespread{1}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1mm,y=1mm,
+  every node/.style={font=\sffamily\fontsize{8.5}{11.5}\selectfont,text=ink,align=center},
+  flowstep/.style={draw=muted,line width=.55pt,rounded corners=1.5pt,
+    fill=black!1,inner xsep=2.8mm,inner ysep=2mm},
+  flowtest/.style={diamond,aspect=3.7,draw=accent,line width=.7pt,fill=wash,inner sep=.5mm},
+  flowstop/.style={flowstep,draw=black,fill=white},
+  flowpath/.style={-{Stealth[length=2.2mm,width=1.6mm]},draw=muted,line width=.65pt},
+  flowtag/.style={fill=white,inner sep=1pt,text=accent,font=\sffamily\fontsize{8}{9.5}\selectfont}]
+\node[flowstep,fill=ink,text=white] (A) at (-21,0) {Packet Arrival at Enqueue};
+\node[flowtest] (B) at (-21,-19) {Physical Queue Full?\\[-1pt]Queued $+$ Packet $>$ Buffer Limit};
+\node[flowstop,minimum width=52mm] (C) at (52,-19) {Execute Tail/Forced Drop\\Skip Sketch Update; Reset AccuProb};
+\node[flowstep,minimum width=68mm] (D) at (-21,-44) {Update Count-Min Sketch\\
+  $d$-row 5-tuple Hash \& Saturating Increment\\
+  Estimate $\hat{c}=\min_r\mathrm{CMS}[r][h_r(\mathrm{pkt})]$};
+\node[flowtest,minimum width=64mm] (E) at (-21,-67) {Flow Classification\\$K>0$ and $\hat{c}\le K$?};
+\node[flowstep,minimum width=69mm] (F) at (-40,-89) {\textbf{Increment Window Short Counter}\\Check PIE Burst \& Min-Queue Safeguards};
+\node[flowstep,minimum width=69mm] (G) at (40,-89) {\textbf{Increment Window Elephant Counter}\\Check PIE Burst \& Min-Queue Safeguards};
+\node[flowtest,minimum width=62mm] (H) at (-40,-111) {Short-Flow Share $r_s \le r_{\max}$?};
+\node[flowstep,minimum width=34mm] (I) at (-61,-137) {Exempt Early Drop\\$p_{\mathrm{eff}}=0$};
+\node[flowstep,minimum width=48mm] (J) at (-14,-137) {Smooth Degradation\\[2pt]
+  $\displaystyle p_{\mathrm{eff}}=p\cdot\frac{r_s-r_{\max}}{r_s(1-r_{\max})}$};
+\node[flowstep,minimum width=62mm] (K) at (46,-137) {Compute Elephant $p_{\mathrm{eff}}$\\[2pt]
+  $\begin{aligned}
+    \text{none}\;&\ p\\
+    \text{static}\;&\ \min(1,\alpha p)\\
+    \text{adaptive}\;&\ \min\!\left(1,\frac{p}{1-\min(r_s,r_{\max})}\right)
+  \end{aligned}$};
+\node[flowtest,minimum width=60mm] (M) at (13,-164) {Random Draw $u\le p_{\mathrm{eff}}$?};
+\node[flowstep,minimum width=44mm,fill=ink,text=white] (L) at (-55,-185) {Enqueue into Single FIFO Queue};
+\node[flowstop,minimum width=62mm] (N) at (46,-185) {Execute Proactive Early Drop};
+\draw[flowpath] (A) -- (B);
+\draw[flowpath] (B.east) -- node[flowtag,above]{Yes} (C.west);
+\draw[flowpath] (B) -- node[flowtag,right]{No} (D);
+\draw[flowpath] (D) -- (E);
+\draw[flowpath] (E.south) -- ++(0,-3) -| node[flowtag,pos=.25]{Yes (Short)} (F.north);
+\draw[flowpath] (E.south) -- ++(0,-3) -| node[flowtag,pos=.25]{No (Elephant)} (G.north);
+\draw[flowpath] (F) -- (H);
+\draw[flowpath] (G.south) -- ++(0,-12) -| (K.north);
+\draw[flowpath] (H.south) -- ++(0,-4) -| node[flowtag,pos=.25]{Yes (Within Quota)} (I.north);
+\draw[flowpath] (H.south) -- ++(0,-4) -| node[flowtag,pos=.25]{No (Exceeded)} (J.north);
+\draw[flowpath] (I.south) -- ++(0,-21) -| (L.north);
+\draw[flowpath] (J.south) -- (-14,-153) -| (M.north);
+\draw[flowpath] (K.south) -- (46,-153) -| (M.north);
+\draw[flowpath] (M.south) -- ++(0,-4) -| node[flowtag,pos=.25]{No} ([xshift=13mm]L.north);
+\draw[flowpath] (M.south) -- ++(0,-4) -| node[flowtag,pos=.25]{Yes} (N.north);
+\end{tikzpicture}}
+\endgroup
+\caption{Enqueue decision and differential drop-control workflow of SFA-PIE.}\label{fig:3}
+\end{figure}
+
+\clearpage
+\setlength{\abovedisplayskip}{10pt}
+\setlength{\belowdisplayskip}{10pt}
+\setlength{\abovedisplayshortskip}{7pt}
+\setlength{\belowdisplayshortskip}{8pt}
+\subsection{Count-Min Sketch Flow Estimation and Periodic Halving Aging}
+
+To avoid dynamic memory allocation or linked-list lookups, SFA-PIE maintains a pre-allocated flat 2D array of 16-bit unsigned (\texttt{uint16\_t}) counters, forming a \textbf{Count-Min Sketch (CMS)}\citep{r13} of depth $d$ (default $d=3$) and width $W$ (default $W=1024$), consuming a fixed $2 \times d \times W = 6144$ bytes (6~KB).
+
+Each arriving packet $x$ is first checked against the physical queue limit. If admitting $x$ exceeds the buffer capacity, it undergoes a forced drop immediately \textbf{without updating the sketch}---ensuring short flows cannot bypass physical limits and dropped overflow packets do not pollute flow estimates. Otherwise, SFA-PIE computes $d$ independent 5-tuple (source/destination IP, protocol, source/destination ports) Murmur3 hash indices:
+\begin{equation}
+  j_r = \operatorname{Hash}_5(x, s_r) \bmod W, \quad r \in \{0, 1, \dots, d-1\}
+\end{equation}
+using distinct 32-bit odd perturbation salts $s_r = \text{0x9e3779b9} \cdot (r + 1)$. The $d$ indexed cells undergo a \textbf{saturating increment} (clamped at $65535$ to prevent counter wrap-around from reclassifying long elephants as short flows), and the estimated cumulative flow count is taken as the minimum across rows:
+\begin{equation}
+  \hat{c}(x) = \min_{0 \le r < d} \text{CMS}[r][j_r]
+\end{equation}
+Because CMS admits only one-sided overestimation errors from hash collisions ($\hat{c} \ge c_{\text{true}}$), sufficiently wide rows prevent short flows from colliding with elephants across all $d$ rows simultaneously. A packet is classified as belonging to a short flow if $K > 0$ and $\hat{c}(x) \le K$, and to an elephant flow otherwise. Notably, setting $K = 0$ routes all packets through the unmodified elephant branch with zero exemption, strictly degenerating SFA-PIE to standard PIE.
+
+To prevent stale counts from finished short flows from saturating the sketch over time, SFA-PIE avoids periodic zeroing---which would erase active elephant history and repeatedly grant them $K$ free packets---and instead piggybacks on PIE's control update timer $\Delta t$ (default 15~ms). Whenever elapsed time reaches the aging interval $T_{\text{age}}$ (default 1500~ms), every cell is halved via a single bit-shift:
+\begin{equation}
+  \text{CMS}[r][j] \leftarrow \text{CMS}[r][j] \gg 1
+\end{equation}
+Active elephant flows transmit hundreds to thousands of packets per 1.5~s and remain well above $K$ after halving (e.g., $65535 \gg 1 = 32767 \gg K$), whereas inactive short flows decay exponentially to zero.
+
+\subsection{Short-Flow Ratio Tracking and Elephant-Flow Drop Compensation}
+
+Every control interval $\Delta t$, PIE updates its baseline drop probability $p$ via its PI controller. Over each $\Delta t$ window, SFA-PIE counts arriving short-flow packets $n_s$ and total packets $n_{\text{tot}}$; whenever $n_{\text{tot}} > 0$, it updates an exponentially weighted moving average (EWMA, $\alpha_r = 0.25$) of the short-flow traffic share $r_s \in [0, 1]$:
+\begin{equation}
+  r_s \leftarrow (1 - \alpha_r) r_s + \alpha_r \cdot \frac{n_s}{n_{\text{tot}}}
+\end{equation}
+\clearpage
+Before probabilistic dropping, SFA-PIE retains all RFC 8033 burst-allowance and work-conserving safeguards (skipping early drops when prior delay is below half the reference and $p < 0.2$, or when fewer than 2 packets are queued). Thereafter, for an elephant packet ($\hat{c} > K$), three configurable compensation modes determine the effective drop probability $p_{\text{eff}}$:
+\begin{itemize}
+  \item \textbf{None}: $p_{\text{eff}} = p$, relying on PIE's outer PI integral loop to raise $p$ gradually;
+  \item \textbf{Static}: $p_{\text{eff}} = \min(1,\, \alpha_{\text{static}} \cdot p)$, scaling by a fixed multiplier (default $\alpha_{\text{static}} = 1.15$);
+  \item \textbf{Adaptive}: Bounded by the maximum exemption quota $r_{\max} \in [0, 1]$, let $\tilde{r}_s = \min(r_s, r_{\max})$. To preserve aggregate drop rate, elephant drop probability is scaled as:
+\end{itemize}
+\begin{equation}
+  p_{\text{eff}} = \begin{cases} \mathbb{I}(p > 0), & \text{if } 1 - \tilde{r}_s \le 10^{-9} \\[4pt] \min\left(1,\; \dfrac{p}{1 - \tilde{r}_s}\right), & \text{otherwise} \end{cases}
+\end{equation}
+explicitly guarding against division by zero when $r_s = r_{\max} = 1.0$.
+
+\subsection{Smooth Quota Degradation for Short-Flow Flooding}
+
+If short flows surge concurrently---or if a sender splits bulk data across many short connections to evade drops---unbounded exemption concentrates all congestion signaling onto elephant flows and degrades queue stability. SFA-PIE therefore enforces a short-flow exemption quota $r_{\max}$ (default $0.5$):
+\begin{itemize}
+  \item When $r_s \le r_{\max}$, short flows receive full random-drop exemption ($p_{\text{short}} = 0$);
+  \item When $r_s > r_{\max}$, \textbf{smooth quota degradation} assigns short flows a proportional share of the excess drop burden:
+\end{itemize}
+\begin{equation}
+  p_{\text{short}} = \operatorname{clamp}\!\left(p \cdot \frac{r_s - r_{\max}}{r_s (1 - r_{\max})},\; 0,\; 1\right)
+\end{equation}
+falling back to $p_{\text{short}} = p$ if $r_s(1 - r_{\max}) \le 10^{-9}$.
+
+This formulation guarantees three analytical properties: (1) \textbf{Continuity at the threshold}, since $p_{\text{short}} = 0$ at $r_s = r_{\max}$, avoiding bang-bang oscillations; (2) \textbf{Exact aggregate drop-rate conservation} (away from probability clipping at 1):
+\begin{equation}
+  r_s \cdot p_{\text{short}} + (1 - r_s) \cdot p_{\text{elephant}} = r_s \cdot p \frac{r_s - r_{\max}}{r_s(1 - r_{\max})} + (1 - r_s) \cdot \frac{p}{1 - r_{\max}} = p
+\end{equation}
+matching PIE's target aggregate drop rate $p$; and (3) \textbf{Graceful collapse}, as $r_s \to 1$ yields $p_{\text{short}} \to p$, seamlessly reducing SFA-PIE to standard PIE under 100\% short-flow flooding.
+
+\clearpage
+\subsection{Pseudocode and Complexity Analysis}
+
+\noindent\begin{minipage}{\linewidth}
+\linespread{1}\selectfont
+{\color{muted}\hrule height .8pt}
+\smallskip
+\noindent\textbf{\textcolor{accent}{Algorithm 1}}\quad\textbf{SFA-PIE Enqueue Control and Periodic Update}\par
+\smallskip
+{\color{linegray}\hrule height .45pt}
+\begin{lstlisting}
+Input: Arriving packet pkt, threshold K, CMS dimensions (d, W), quota r_max, Mode
+
+On Packet Arrival (pkt):
+  1. if CurrentQueueSize + Size(pkt) > BufferLimit:
+       Drop(pkt, TailDrop); ResetAccuProb(); return false
+  2. estCount <- 65535
+     for r = 0 to d - 1:
+       idx <- Hash5Tuple(pkt, salt[r]) mod W
+       if CMS[r][idx] < 65535: CMS[r][idx] <- CMS[r][idx] + 1
+       estCount <- min(estCount, CMS[r][idx])
+  3. isShort <- (K > 0) and (estCount <= K)
+     n_tot <- n_tot + 1; if isShort: n_s <- n_s + 1
+  4. if PIE_Active and Pass_PIE_Safeguards(pkt):
+       p <- BaseDropProb (scaled by Size(pkt)/MeanPktSize in byte mode)
+       if isShort:
+         if r_s <= r_max: p_eff <- 0            // Exempt within quota
+         else: p_eff <- clamp(p * (r_s - r_max) / (r_s * (1 - r_max)), 0, 1)
+       else:
+         p_eff <- Compensate(p, Mode, min(r_s, r_max), alpha_static)
+       if Uniform(0, 1) <= p_eff:
+         Drop(pkt, EarlyDrop); ResetAccuProb(); return false
+  5. Enqueue(pkt, SingleFIFO); return true
+
+On Control Timer (every Delta_t = 15 ms):
+  1. if n_tot > 0:
+       r_s <- (1 - alpha_r) * r_s + alpha_r * (n_s / n_tot)
+       n_s <- 0; n_tot <- 0
+  2. agingElapsed <- agingElapsed + Delta_t
+     while agingElapsed >= T_age:
+       for all cell in CMS: cell <- cell >> 1
+       agingElapsed <- agingElapsed - T_age
+  3. Update BaseDropProb p via RFC 8033 PI controller
+\end{lstlisting}
+{\color{muted}\hrule height .8pt}
+\end{minipage}
+\par\medskip
+\textbf{Complexity Analysis}: Enqueue processing performs $d$ (default 3) 5-tuple hashes and $O(1)$ arithmetic operations per packet, yielding strict $O(d) = O(1)$ per-packet complexity; dequeue remains a plain $O(1)$ FIFO pop without multi-queue arbitration. Periodic aging scans a contiguous $3 \times 1024$ array (3,072 16-bit entries) once every 1.5~s, incurring negligible data-plane overhead. Memory footprint is strictly constant at $2dW$ bytes (6~KB by default), independent of active flow concurrency.
+
+\clearpage
+\section{Experimental Setup and Baseline Verification}
+
+\subsection{Simulation Implementation and Correctness Verification}
+
+We implement SFA-PIE in the \textbf{NS-3 (ns-3.49)} discrete-event network simulator and evaluate it against built-in DropTail, RED, CoDel, PIE, FQ-PIE, and FQ-CoDel queue disciplines under identical topologies, transport stacks, and traffic generators. SFA-PIE relies solely on 5-tuple packet hashing to estimate cumulative packet counts without inspecting transport payload state or maintaining per-flow queues.
+
+Prior to full-scale experiments, we verified boundary and degeneration correctness: confirming that short-flow packets remain strictly bounded by physical queue capacity, sketch counters saturate safely at 65,535 without wrap-around, periodic halving halves counts accurately over aging intervals, and $r_{\max} = 1.0$ exhibits zero numerical division-by-zero anomalies. Moreover, in a zero-short-flow control scenario with $K = 0$ and compensation disabled, SFA-PIE produced an identical packet-drop sequence, elephant throughput, and mean queuing delay to standard PIE, confirming that all observed performance differences stem purely from short-flow awareness and differential dropping.
+
+\subsection{Topology, Traffic Model, and Experiment Matrix}
+
+Experiments employ a standard single-bottleneck dumbbell topology: on the sender side, 1 foreground short-flow source and 6 background elephant-flow sources connect via 100~Mbps access links to bottleneck router $R_0$, traverse a single 20~Mbps bottleneck link (10~ms one-way propagation delay) to $R_1$, and fan out to symmetric receivers. Access links have 5~ms one-way delay, yielding a 40~ms base RTT. The reverse ACK path uses an amply provisioned FIFO buffer to prevent reverse-path drops, and the bottleneck link's NIC transmission queue is capped at 1 packet so all queuing and AQM actions occur inside the tested queue discipline. Tables~\ref{tab:2} and~\ref{tab:3} summarize the configuration and experiment suite.
+
+\begin{table}[H]
+\centering
+\caption{Simulation topology, transport stack, and default parameter configuration.}\label{tab:2}
+\tabstyle{8.2}{10.4}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}L{55pt}L{98pt}L{98pt}L{130pt}@{}}
+\toprule
+\textbf{Category} & \textbf{Parameter} & \textbf{Value} & \textbf{Notes} \\
+\midrule
+\textbf{Bottleneck} & Link Bandwidth / One-Way Delay & 20~Mbps / 10~ms & Base RTT = 40~ms (5~ms one-way access) \\
+\addlinespace[2pt]
+\textbf{Buffer} & Queue Limit / Target Delay & 300 packets / 15~ms & 300 packets $\approx$ 180~ms max buffer \\
+\addlinespace[2pt]
+\textbf{TCP Stack} & CC / ICW / MSS & TCP CUBIC / 10 / 1448~B & SACK enabled, ECN disabled, Min RTO = 200~ms \\
+\addlinespace[2pt]
+\textbf{Background} & Concurrent Elephant Flows & 6 persistent flows & Continuously saturated across the run \\
+\addlinespace[2pt]
+\textbf{Foreground} & Short-Flow Size / Interval & Web (15–75~KB) / 0.08~s mean & Poisson ($\sim$12.5 flows/s); flood test: 0.04~s (20–45~KB) \\
+\addlinespace[2pt]
+\textbf{Window} & Duration / Warmup / Drain & 35~s / 5~s / 3~s & First 5~s excluded; arrivals stop 3~s before end \\
+\addlinespace[2pt]
+\textbf{SFA-PIE} & $K$ / Sketch / Aging / Quota / Comp. & 45 / $3\times 1024$ / 1500~ms / 0.5 / Adaptive & Fixed sketch footprint: 6,144~B \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\clearpage
+\begin{table}[H]
+\centering
+\caption{Overview of the 6 formal experiment groups (150 independent simulation runs).}\label{tab:3}
+\tabstyle{8.45}{11.3}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}L{86pt}L{118pt}L{124pt}L{54pt}@{}}
+\toprule
+\textbf{Experiment Group} & \textbf{Objective} & \textbf{Evaluated Variants} & \textbf{Seeds $\times$ Var.} \\
+\midrule
+\textbf{1. Baseline Comparison} & Reproduce single-queue RTO tail vs. FQ isolation & DropTail, RED, CoDel, PIE, FQ-PIE, FQ-CoDel & 5 $\times$ 6 = 30 \\
+\addlinespace[2pt]
+\textbf{2. Main Evaluation} & 7-way comparison of SFA-PIE vs. baselines & 6 baselines + SFA-PIE & 5 $\times$ 7 = 35 \\
+\addlinespace[2pt]
+\textbf{3. Threshold $K$ Sweep} & Identify inflection between leakage and elephant cost & $K \in \{15, 30, 45, 70, 100\}$ & 5 $\times$ 5 = 25 \\
+\addlinespace[2pt]
+\textbf{4. Flow Table Ablation} & Quantify collision error vs. memory footprint & Single array $d=1$ ($W=64, 256, 1024$) vs. CMS ($d=3, W=1024$) & 5 $\times$ 4 = 20 \\
+\addlinespace[2pt]
+\textbf{5. Comp. Ablation} & Compare steady-state effect of elephant compensation & PIE baseline, None, Static ($\alpha=1.15$), Adaptive $1/(1-r_s)$ & 5 $\times$ 4 = 20 \\
+\addlinespace[2pt]
+\textbf{6. Flooding Stress} & Validate quota $r_{\max}$ under doubled arrival rate & PIE, SFA-PIE (No Quota), SFA-PIE ($r_{\max}=0.5$), FQ-PIE & 5 $\times$ 4 = 20 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Every configuration is executed across 5 independent random seeds and verified for output completeness. Short-flow FCT percentiles (P50/P95/P99) are computed by pooling all completed short flows across the 5 seeds for stable tail estimation, while per-run metrics and error bars represent cross-seed means and standard deviations.
+
+\section{Evaluation}
+
+\subsection{Main Comparison}
+
+Table~\ref{tab:4} reports the 5-seed summary across all 7 schemes in the main evaluation (all algorithms achieved a \textbf{100\%} short-flow completion rate), and Figures~\ref{fig:4}--\ref{fig:8} present the corresponding FCT CDF, percentile bars, drop/RTO breakdown, queue delay time series, and utilization/fairness trade-offs.
+
+\begin{table}[H]
+\centering
+\caption{Main 5-seed evaluation summary across single-queue and multi-queue schemes.}\label{tab:4}
+\tabstyle{7.8}{11.2}
+\setlength{\tabcolsep}{1.15pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+\thcell{Algorithm} & \thcell{FCT\\Mean (ms)} & \thcell{FCT\\P50 (ms)} & \thcell{FCT\\P95 (ms)} & \thcell{FCT P99\\$\pm$ std (ms)} & \thcell{Short\\Drop (\%)} & \thcell{Short\\RTOs/Run} & \thcell{QDelay\\Mean (ms)} & \thcell{Link\\Util (\%)} & \thcell{Jain\\Fairness} \\
+\midrule
+DropTail & 757.0 & 604.7 & 1524.6 & 2095.1 $\pm$ 270.6 & 4.06 & 34.6 & 146.9 & 100.0 & 0.872 \\
+RED & 223.3 & 193.9 & 410.2 & 645.2 $\pm$ 270.4 & 1.38 & 16.8 & 18.3 & 99.6 & 0.965 \\
+CoDel & 211.0 & 184.1 & 401.4 & 790.5 $\pm$ 255.9 & 1.12 & 18.2 & 13.5 & 99.5 & 0.993 \\
+PIE & 225.1 & 196.2 & 398.8 & 1154.2 $\pm$ 298.5 & 1.27 & 15.8 & 18.3 & 99.4 & 0.965 \\
+\textbf{SFA-PIE (Ours)} & \textbf{197.8} & \textbf{190.2} & \textbf{286.8} & \textbf{343.8 $\pm$ 90.3} & \textbf{0.04} & \textbf{2.0} & \textbf{19.0} & \textbf{99.3} & \textbf{0.995} \\
+FQ-PIE & 188.1 & 175.0 & 298.7 & 361.7 $\pm$ 33.0 & 0.04 & 0.0 & 19.7 & 99.8 & 0.968 \\
+FQ-CoDel & 191.3 & 169.9 & 319.1 & 410.1 $\pm$ 6.6 & 1.51 & 6.8 & 10.4 & 96.8 & 1.000 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\clearpage
+\setlength{\intextsep}{13pt}
+\plotfig{4}{Short-flow FCT CDF and tail zoom in the main evaluation.}
+
+\plotfig{5}{Short-flow FCT percentile comparison with cross-seed standard deviations.}
+
+\plotfig{6}{Short vs. elephant drop rates and short-flow RTO root-cause breakdown.}
+
+\clearpage
+\plotfig{7}{Bottleneck queuing delay time series and steady-state summary.}
+
+\plotfig{8}{Bottleneck link utilization and elephant-flow Jain fairness trade-off.}
+
+Four key observations emerge from Table~\ref{tab:4} and Figures~\ref{fig:4}--\ref{fig:8}:
+
+\begin{enumerate}
+  \item \textbf{Substantial tail-latency and RTO reduction}: Compared directly against PIE, SFA-PIE slashes short-flow packet drops from \textbf{1.27\%} to \textbf{0.04\%} (matching FQ-PIE), reduces affected short flows from 4.56\% to 0.62\% (\textbf{2.0} short RTOs/run), and cuts \textbf{P99 FCT by 70.2\% from 1154.2~ms to 343.8~ms} (with P95 dropping from 398.8~ms to 286.8~ms). In Figure~\ref{fig:4}(b), SFA-PIE closely tracks FQ-PIE across $P_{85}$--$P_{99}$, slightly outperforming both FQ-PIE (361.7~ms) and FQ-CoDel (410.1~ms) on pooled P95 and P99.
+  \item \textbf{Per-flow causal audit (explaining the remaining 2.0 RTOs/run)}: Inspecting every individual short flow across all 5 seeds of SFA-PIE (1,698 flows total) reveals that \textbf{exactly 10 flows experienced an RTO (1 data RTO each; 0 SYN RTOs)}, and all 10 had payload sizes between \textbf{66,605~B and 74,365~B} ($\sim$\textbf{46.0--51.4} data packets plus TCP handshake/control packets), thereby crossing the $K=45$ threshold naturally. In other words, \textbf{every single short flow within $K=45$ achieved zero RTOs}. Overall, 1.19\%--1.90\% of true short-flow packets crossed $K=45$ into the elephant path; a single seed experiencing retransmissions on those few larger short flows yielded a per-run P99 of 546.1~ms (versus 304.4--380.4~ms in the other 4 seeds), explaining the 90.3~ms cross-seed standard deviation.
+\clearpage
+\setlength{\intextsep}{10pt}
+  \item \textbf{Honest single-FIFO median (P50) floor}: On median completion time, SFA-PIE (190.2~ms) improves only slightly over PIE (196.2~ms) and trails FQ-PIE (175.0~ms) and FQ-CoDel (169.9~ms) by $\sim$15--20~ms. Because a single FIFO queue cannot reorder packets ahead of queued elephant packets, avoiding drop-induced RTOs eliminates the long tail without removing baseline FIFO queuing delay.
+  \item \textbf{Queue stability and fairness nuance}: SFA-PIE maintains a \textbf{19.0~ms} mean queuing delay (P95 41.2~ms, P99 52.6~ms) and \textbf{99.3\%} link utilization, essentially identical to PIE (18.3~ms / 99.4\%) and higher than FQ-CoDel (96.8\%). Note that while SFA-PIE posts a higher mean Jain fairness (0.995) than PIE (0.965) and FQ-PIE (0.968), per-elephant inspection shows that both PIE and FQ-PIE encountered an isolated single-flow stall in Seed 2 (one elephant dropping to 0.046--0.048~Mbps with 118--125 RTOs) caused by TCP CUBIC consecutive-loss backoff without ECN/RACK-TLP. Thus, the fairness gap reflects a single-seed TCP artifact rather than superior fairness scheduling over FQ-PIE.
+\end{enumerate}
+
+\subsection{Sensitivity to Packet Threshold \texorpdfstring{$K$}{K}}
+
+\begin{table}[H]
+\centering
+\caption{Threshold $K$ sweep 5-seed summary.}\label{tab:5}
+\tabstyle{7.8}{11.2}
+\setlength{\tabcolsep}{1.15pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+\thcell{Threshold} & \thcell{Short\\Misclass.} & \thcell{FCT\\Mean (ms)} & \thcell{FCT\\P50 (ms)} & \thcell{FCT\\P99 (ms)} & \thcell{Short\\Drop (\%)} & \thcell{Short\\RTO/Run} & \thcell{Eleph.\\RTO/Run} & \thcell{QDelay (ms)\\Mean / P99} & \thcell{Jain\\Fairness} \\
+\midrule
+$K=15$ & 43.9\%--46.5\% & 209.9 & 192.8 & 515.7 & 0.68 & 14.4 & 13.4 & 18.8 / 52.7 & 0.982 \\
+$K=30$ & 10.9\%--12.8\% & 201.3 & 187.4 & 510.1 & 0.25 & 6.8 & 25.0 & 18.5 / 50.6 & 0.964 \\
+\textbf{$K=45$} & \textbf{1.19\%--1.90\%} & \textbf{197.8} & \textbf{190.2} & \textbf{343.8} & \textbf{0.04} & \textbf{2.0} & \textbf{0.4} & \textbf{19.0 / 52.6} & \textbf{0.995} \\
+$K=70$ & 0.00\% & 193.7 & 186.8 & 325.2 & 0.004 & 0.2 & 24.8 & 18.4 / 52.3 & 0.964 \\
+$K=100$ & 0.00\% & 193.9 & 186.3 & 327.6 & 0.006 & 0.2 & 48.8 & 18.3 / 56.6 & 0.932 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\plotfig{9}{Trade-off between short-flow FCT, queuing delay, and drop protection across threshold $K$.}
+
+Table~\ref{tab:5} and Figure~\ref{fig:9} reveal a clear inflection at $K=45$:
+\begin{itemize}
+  \item \textbf{Too small ($K=15, 30$)}: Since Web objects span 15--75~KB ($\sim$11--52 data packets), $K=15$ exposes \textbf{43.9\%--46.5\%} of short-flow packets to early drops, leaving P99 FCT at 515.7~ms (14.4 short RTOs/run); $K=30$ still leaks 10.9\%--12.8\% (P99 510.1~ms).
+  \item \textbf{Sweet spot ($K=45$)}: Misclassification drops sharply to 1.19\%--1.90\%, driving P99 down to \textbf{343.8~ms} while keeping elephant flows virtually RTO-free (0.4 RTOs/run, Jain = 0.995).
+\clearpage
+  \item \textbf{Too large ($K=70, 100$)}: Short-flow leakage vanishes (0.00\%) and P99 reaches diminishing returns (325.2--327.6~ms), but shielding the first 70--100 packets of starting/aged elephants concentrates drops on remaining elephant traffic---triggering single-elephant stalls (118--119 RTOs) in 1 seed at $K=70$ and 2 seeds at $K=100$, pushing elephant RTOs to \textbf{48.8/run}, Jain fairness down to \textbf{0.932}, and queue P99 delay up to \textbf{56.6~ms}.
+\end{itemize}
+
+\subsection{Flow Table Structure and Memory Footprint Ablation}
+
+\begin{table}[H]
+\centering
+\caption{Flow-table structure and memory footprint ablation (5 seeds).}\label{tab:6}
+\tabstyle{7.8}{11.2}
+\setlength{\tabcolsep}{1.15pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}L{76pt}rrrrrrrr@{}}
+\toprule
+\thcell{Structure} & \thcell{Mem.} & \thcell{Short\\Misclass.} & \thcell{FCT\\Mean (ms)} & \thcell{FCT\\P99 (ms)} & \thcell{Short\\Drop (\%)} & \thcell{Short\\RTO/Run} & \thcell{QDelay\\Mean (ms)} & \thcell{Link\\Util (\%)} \\
+\midrule
+Array ($d=1, W=64$) & 128~B & 21.96\%--24.95\% & 201.8 & 447.0 & 0.37 & 4.6 & 18.3 & 99.5 \\
+Array ($d=1, W=256$) & 512~B & 5.34\%--6.83\% & 196.1 & 358.2 & 0.08 & 2.8 & 18.4 & 99.3 \\
+Array ($d=1, W=1024$) & 2~KB & 2.36\%--2.69\% & 197.0 & 368.1 & 0.06 & 2.0 & 18.7 & 99.4 \\
+\textbf{CMS ($d=3, W=1024$)} & \textbf{6~KB} & \textbf{1.19\%--1.90\%} & \textbf{197.8} & \textbf{343.8} & \textbf{0.04} & \textbf{2.0} & \textbf{19.0} & \textbf{99.3} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\plotfig{10}{Impact of sketch structure and width on packet drop rate and short-flow RTOs.}
+
+As shown in Table~\ref{tab:6} and Figure~\ref{fig:10}, a tiny 64-entry single hash array (128~B) suffers \textbf{22\%--25\%} collision-induced misclassification with active elephants, degrading short-flow loss to 0.37\% and P99 FCT to 447.0~ms. Widening the array and adding 3 independent rows (\textbf{6~KB CMS}) lowers short-flow loss to \textbf{0.04\%} and P99 to \textbf{343.8~ms}. Cross-referencing $K=70$ in Table~\ref{tab:5} (where the exact same 6~KB CMS achieved 0.00\% misclassification) confirms that the residual 1.19\%--1.90\% at $K=45$ stems from $>45$-packet Web flows rather than hash collisions.
+
+\clearpage
+\subsection{Elephant-Flow Drop Compensation Ablation}
+
+\begin{table}[H]
+\centering
+\caption{Elephant-flow drop compensation ablation (5 seeds).}\label{tab:7}
+\tabstyle{7.8}{11.2}
+\setlength{\tabcolsep}{1.15pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+\thcell{Comp. Mode} & \thcell{FCT\\P50 (ms)} & \thcell{FCT P99\\$\pm$ std (ms)} & \thcell{Short\\Drop (\%)} & \thcell{Eleph.\\Drop (\%)} & \thcell{QDelay\\Mean (ms)} & \thcell{QDelay\\Std (ms)} & \thcell{Share\\$>30$ ms} & \thcell{Link\\Util (\%)} \\
+\midrule
+PIE (Baseline) & 196.2 & 1154.2 $\pm$ 298.5 & 1.27 & 0.85 & 18.32 & 11.85 & 16.2\% & 99.4 \\
+No Compensation & 185.8 & 330.6 $\pm$ 34.2 & 0.03 & 0.90 & 18.39 & 11.77 & 16.2\% & 99.5 \\
+Static ($\alpha=1.15$) & 185.8 & 333.8 $\pm$ 19.1 & 0.04 & 0.89 & 18.47 & 11.77 & 15.6\% & 99.5 \\
+Adaptive $1/(1-r_s)$ & 190.2 & 343.8 $\pm$ 90.3 & 0.04 & 0.94 & 18.96 & 12.32 & 18.4\% & 99.3 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\plotfig{11}{Queueing delay dynamics across drop-compensation modes.}
+
+Table~\ref{tab:7} surfaces an important control-theoretic finding: \textbf{under normal Web loads, explicit adaptive $1/(1 - r_s)$ compensation does not outperform disabling compensation in steady state, and slightly increases queuing-delay variance} (sojourn std 12.32~ms and 18.4\% samples $>30$~ms vs.\ 11.77~ms and 16.2\% for No Compensation; pooled P99 343.8~ms vs.\ 330.6~ms). Under this workload, short-flow packets constitute only \textbf{17.1\%--20.1\%} of total arrivals. Because PIE is already a closed-loop PI controller, exempting $\sim$18\% of packets causes its outer integral loop to raise the baseline $p$ by $\sim$1.2$\times$ within several control intervals (raising elephant drops from 0.85\% to 0.90\% automatically). Multiplying a noisy 15~ms feedforward factor $1/(1-r_s)$ inside the drop gate slightly amplifies loop gain and variance at low $r_s$. Thus, explicit compensation primarily serves rapid transient surges and high-share conservation rather than steady-state light loads.
+
+\clearpage
+\subsection{Short-Flow Flooding Stress Test and Quota Effectiveness}
+
+\begin{table}[H]
+\centering
+\caption{Short-flow flooding stress test summary (5 seeds).}\label{tab:8}
+\tabstyle{7.7}{11.2}
+\setlength{\tabcolsep}{1.15pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}L{80pt}rrrrrrrrr@{}}
+\toprule
+\thcell{Variant} & \thcell{FCT\\Mean (ms)} & \thcell{FCT\\P50 (ms)} & \thcell{FCT\\P99 (ms)} & \thcell{Short\\Drop (\%)} & \thcell{Short\\RTO/Run} & \thcell{Eleph.\\RTO/Run} & \thcell{QDelay (ms)\\Mean / P99} & \thcell{Link\\Util (\%)} & \thcell{Jain\\Fairness} \\
+\midrule
+PIE & 225.0 & 187.8 & 1172.9 & 1.92 & 47.4 & 32.4 & 18.8 / 61.2 & 97.9 & 0.959 \\
+\addlinespace[2pt]
+SFA-PIE\newline (No Quota, $r_{\max}=1.0$) & 183.8 & 177.6 & 318.4 & 0.00 & 0.0 & \textbf{34.8} & 20.2 / 61.7 & 97.3 & 0.962 \\
+\addlinespace[2pt]
+\textbf{SFA-PIE\newline (Quota $r_{\max}=0.5$)} & \textbf{184.8} & \textbf{178.3} & \textbf{324.3} & \textbf{0.07} & \textbf{1.8} & \textbf{3.0} & \textbf{20.2 / 60.2} & \textbf{97.8} & \textbf{0.995} \\
+\addlinespace[2pt]
+FQ-PIE & 195.2 & 190.7 & 306.2 & 0.02 & 0.0 & 26.2 & 21.3 / 85.5 & 99.4 & 0.968 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\plotfig{12}{Packet drops and RTOs under doubled short-flow arrival flooding.}
+
+\plotfig{13}{Link utilization and elephant-flow fairness under short-flow flooding.}
+
+\clearpage
+When short-flow arrival rate is doubled (0.04~s mean interval, $\sim$663--718 flows/run, averaging \textbf{32.2\%--35.4\%} of total bottleneck packets with Poisson bursts exceeding 50\%), Table~\ref{tab:8} and Figures~\ref{fig:12}--\ref{fig:13} demonstrate:
+\begin{itemize}
+  \item Standard PIE degrades sharply to \textbf{47.4 short RTOs/run} and \textbf{1172.9~ms} P99 FCT.
+  \item SFA-PIE without a quota cap ($r_{\max}=1.0$) keeps short flows at 0.00\% loss (P99 318.4~ms), but transient short-flow spikes drive severe elephant punishment: in Seeds 1 and 2, individual elephant flows suffered \textbf{54 and 98 RTOs} (throughput collapsing to 0.99 and 0.42~Mbps), raising elephant RTOs to \textbf{34.8/run} and lowering Jain fairness to 0.962 (0.883 in Seed 2).
+  \item Enabling smooth quota degradation at \textbf{$r_{\max}=0.5$} shares a negligible 0.07\% drop rate with short flows during burst windows (1.8 short RTOs/run, +5.9~ms P99 to \textbf{324.3~ms}), while slashing \textbf{elephant RTOs by 91.4\% (from 34.8 to 3.0/run)}, stabilizing every individual elephant across all 5 seeds between 1.89 and 2.55~Mbps, and restoring Jain fairness to \textbf{0.995 $\pm$ 0.002}.
+\end{itemize}
+
+We note transparently that because the average short-packet share under this preset workload is 32\%--35\% (crossing 50\% only during bursts), mean queuing delay remains 20.2~ms for both capped and uncapped variants; sustained $>60\%$ short-flow flooding remains to be stress-tested at higher arrival rates.
+
+\section{Discussion and Limitations}
+
+\subsection{Core Design Trade-offs}
+
+Table~\ref{tab:9} synthesizes the five fundamental engineering trade-offs governing SFA-PIE.
+
+\begin{table}[H]
+\centering
+\caption{Summary of SFA-PIE core design trade-offs.}\label{tab:9}
+\tabstyle{8.55}{12.0}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}L{76pt}L{110pt}L{136pt}L{60pt}@{}}
+\toprule
+\textbf{Trade-off} & \textbf{Benefit Achieved} & \textbf{Cost / Limitation} & \textbf{Basis} \\
+\midrule
+\textbf{1. Single FIFO vs. Multi-Queue FQ} & Matches multi-queue \textbf{P99 FCT} (343.8~ms) with 1 FIFO + 6~KB memory & Cannot bypass queued elephant packets; \textbf{P50 FCT} (190.2~ms) trails FQ-PIE by $\sim$15~ms & Main Eval.\newline (Table~\ref{tab:4}) \\
+\addlinespace[2pt]
+\textbf{2. Packet Threshold $K$} & $K=45$ covers Web flows for \textbf{0 RTOs} within threshold & Small $K$ leaks short flows (P99 $>510$~ms); large $K$ (70/100) raises elephant RTOs (48.8/run) \& queue P99 (56.6~ms) & Threshold Sweep\newline (Table~\ref{tab:5}) \\
+\addlinespace[2pt]
+\textbf{3. Quota $r_{\max}$} & $r_{\max}=0.5$ cuts flooding elephant RTOs by \textbf{91.4\%} \& restores fairness to \textbf{0.995} & Short flows absorb slight loss (0.07\%, +5.9~ms P99) when $r_s > r_{\max}$ & Flooding Test\newline (Table~\ref{tab:8}) \\
+\addlinespace[2pt]
+\textbf{4. Sketch Memory} & 6~KB ($3\times 1024$) CMS virtually eliminates collision drops vs.\ 128~B (+103~ms P99) & Requires 6~KB static SRAM and 3 hashes/enqueue vs.\ $O(1)$ zero-table PIE & Structure Ablation\newline (Table~\ref{tab:6}) \\
+\addlinespace[2pt]
+\textbf{5. Explicit Comp.} & Preserves total drop budget $p$ analytically during high-$r_s$ surges & Adds slight loop-gain jitter (+0.55~ms sojourn std) under $\sim$18\% steady-state short load & Comp.\ Ablation\newline (Table~\ref{tab:7}) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\clearpage
+\subsection{Key Limitations and Unverified Boundaries}
+
+We explicitly distinguish verified findings from boundaries requiring future experimental validation:
+
+\begin{enumerate}
+  \item \textbf{Median latency floor of single-FIFO queuing}: SFA-PIE eliminates loss-induced RTO tails but cannot reorder packets around in-flight elephant packets; as long as the queue targets a 15--20~ms backlog, P50 FCT improvement remains fundamentally bounded.
+  \item \textbf{Sensitivity of fixed $K$ to bandwidth/BDP and workload shifts}: Our $K=45$ setting matches a 20~Mbps bottleneck and 15--75~KB Web flows. At higher link speeds (e.g., 100~Mbps/1~Gbps) or larger RPC/chunked objects, a fixed packet count may under-cover flows (cross-bandwidth and cross-RTT sensitivity have not yet been evaluated). Moreover, if an adversary splits bulk traffic into many $<K$-packet connections, $r_{\max}$ bounds queue delay and protects elephants at the cost of partially reducing protection for concurrent legitimate short flows.
+  \item \textbf{Sustained $>60\%$ short-flow flooding}: Our flooding stress test averaged 32\%--35\% short-flow packets with transient bursts exceeding 50\%; higher arrival intensities sustaining $r_s > 60\%$ remain to be evaluated.
+  \item \textbf{Interaction with RACK-TLP and ECN}: Our evaluation disables ECN and uses DupAck/\allowbreak SACK loss recovery without RACK-TLP. Per \textbf{RFC 8985}\citep{r14}, RACK-TLP mitigates tail-loss RTOs via time-based detection and Tail Loss Probes, which would improve standard PIE's baseline P99 FCT and potentially narrow SFA-PIE's relative margin in fully modernized end-host deployments.
+\end{enumerate}
+
+\section{Conclusion and Future Work}
+
+To eliminate short-flow RTO tail latency in single-queue AQM without sacrificing hardware simplicity, we designed, implemented, and evaluated \textbf{SFA-PIE}. By combining a fixed 6~KB Count-Min Sketch, reset-free periodic halving aging, threshold-based drop exemption, elephant compensation, and smooth quota degradation within RFC 8033 PIE, SFA-PIE reduces short-flow P99 FCT by \textbf{70.2\%} (from 1154.2~ms to \textbf{343.8~ms}) while maintaining \textbf{99.3\%} link utilization and a \textbf{19.0~ms} mean queuing delay---achieving multi-queue-level tail latency with a single FIFO queue---and cuts elephant RTOs by \textbf{91.4\%} under short-flow flooding bursts.
+
+Future work will proceed along three directions: (1) evaluating higher link capacities (100~Mbps+), varying RTTs, and sustained $>60\%$ short-flow flooding while investigating BDP-adaptive or byte-based thresholds; (2) quantifying SFA-PIE's residual gains when end hosts enable \textbf{RACK-TLP} and \textbf{ECN}; and (3) designing deadband-gated compensation that activates feedforward scaling only during significant short-flow traffic surges to avoid low-load loop-gain jitter.
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\linespread{1.14}\small
+\setlength{\bibsep}{5pt}
+\urlstyle{same}
+\raggedright
+\def\UrlBreaks{}\def\UrlBigBreaks{}
+\bibliographystyle{gbt7714-2025-numeric}
+\bibliography{sfa-pie}
+\end{document}
